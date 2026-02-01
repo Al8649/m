@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>نظام متابعة الانتهاء – الكويت</title>
+
+<style>
+body{font-family:Arial;direction:rtl;background:#f4f6f8;margin:0}
+header{background:#1f7a3f;color:#fff;padding:15px;text-align:center}
+nav{background:#eee;padding:10px;text-align:center}
+nav button{padding:8px 15px;margin:5px;border:0;background:#1f7a3f;color:#fff;cursor:pointer}
+.section{display:none;padding:20px}
+table{width:100%;border-collapse:collapse;background:#fff;margin-top:10px}
+th,td{border:1px solid #ccc;padding:8px;text-align:center}
+.valid{background:#c8f7c5}
+.warning{background:#fff3cd}
+.expired{background:#f7c5c5}
+input,select{padding:6px;margin:5px}
+.actions{margin:10px 0}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>نظام متابعة الصلاحيات – دولة الكويت</h1>
+</header>
+
+<nav>
+<button onclick="show('expiry')">انتهاء الصلاحية</button>
+<button onclick="show('targets')">التارقت</button>
+</nav>
+
+<!-- انتهاء الصلاحية -->
+<div id="expiry" class="section">
+
+<h3>إضافة عنصر</h3>
+<input id="name" placeholder="اسم العنصر">
+<select id="type">
+<option>منتج</option>
+<option>طفاية حريق</option>
+<option>رخصة قيادة</option>
+<option>جواز سفر</option>
+<option>إقامة عامل</option>
+<option>المدنية</option>
+</select>
+<input type="date" id="buy">
+<input type="date" id="end">
+<button onclick="add()">إضافة</button>
+
+<div class="actions">
+<button onclick="exportExcel()">تصدير Excel</button>
+<button onclick="printTable()">طباعة</button>
+</div>
+
+<table id="table">
+<thead>
+<tr>
+<th>العنصر</th>
+<th>النوع</th>
+<th>الشراء</th>
+<th>الانتهاء</th>
+<th>الأيام المتبقية</th>
+<th>الحالة</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+
+</div>
+
+<!-- التارقت -->
+<div id="targets" class="section">
+<h3>التارقت</h3>
+<input id="orders" type="number" placeholder="عدد الطلبات">
+<input id="price" type="number" placeholder="سعر الطلب">
+<button onclick="calc()">احسب</button>
+
+<table>
+<tr><th>النوع</th><th>القيمة</th></tr>
+<tr><td>أدنى</td><td id="low"></td></tr>
+<tr><td>متوسط</td><td id="mid"></td></tr>
+<tr><td>أعلى</td><td id="high"></td></tr>
+</table>
+</div>
+
+<script>
+let data = JSON.parse(localStorage.getItem("kuwaitData")) || [];
+
+function show(id){
+  document.querySelectorAll(".section").forEach(s=>s.style.display="none");
+  document.getElementById(id).style.display="block";
+}
+show("expiry");
+
+function daysLeft(d){
+  return Math.ceil((new Date(d)-new Date())/86400000);
+}
+
+function add(){
+  if(!name.value||!end.value) return alert("أكمل البيانات");
+  data.push({name:name.value,type:type.value,buy:buy.value,end:end.value});
+  save(); render();
+  name.value=buy.value=end.value="";
+}
+
+function save(){
+  localStorage.setItem("kuwaitData",JSON.stringify(data));
+}
+
+function render(){
+  let body=document.querySelector("#table tbody");
+  body.innerHTML="";
+  data.forEach(d=>{
+    let days=daysLeft(d.end);
+    let status="ساري",cls="valid";
+    if(days<=0){status="منتهي";cls="expired"}
+    else if(days<=30){status="قرب ينتهي";cls="warning"}
+
+    body.innerHTML+=`
+    <tr class="${cls}">
+      <td>${d.name}</td>
+      <td>${d.type}</td>
+      <td>${d.buy||"-"}</td>
+      <td>${d.end}</td>
+      <td>${days}</td>
+      <td>${status}</td>
+    </tr>`;
+  });
+}
+render();
+
+/* تصدير Excel */
+function exportExcel(){
+  let csv="العنصر,النوع,الشراء,الانتهاء,الأيام,الحالة\n";
+  data.forEach(d=>{
+    let days=daysLeft(d.end);
+    let s=days<=0?"منتهي":days<=30?"قرب ينتهي":"ساري";
+    csv+=`${d.name},${d.type},${d.buy||""},${d.end},${days},${s}\n`;
+  });
+  let blob=new Blob([csv],{type:"application/vnd.ms-excel"});
+  let a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="expiry-report.xls";
+  a.click();
+}
+
+/* طباعة */
+function printTable(){
+  let w=window.open("");
+  w.document.write(document.getElementById("expiry").innerHTML);
+  w.print(); w.close();
+}
+
+/* التارقت */
+function calc(){
+  let t=(+orders.value||0)*(+price.value||0);
+  low.innerText=t*0.8;
+  mid.innerText=t;
+  high.innerText=t*1.2;
+}
+</script>
+
+</body>
+</html>
